@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart' show Scrollable;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bakenye/main.dart';
+import 'package:bakenye/services/learning_repository.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('Bakenye opens with primary navigation',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const BakenyeApp());
+
+    expect(find.text('BAKENYE'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Learn'), findsOneWidget);
+    expect(find.text('Heritage'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+  });
+
+  testWidgets('guest can browse the course and open a lesson',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const BakenyeApp());
+
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lukenye foundations'), findsOneWidget);
+
+    await tester.tap(find.text('Lukenye foundations'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to Bakenye'), findsOneWidget);
+
+    await tester.tap(find.text('Welcome to Bakenye'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quick check'), findsOneWidget);
+    expect(find.textContaining('PRODUCT PREVIEW'), findsOneWidget);
+  });
+
+  testWidgets('lesson exercise provides immediate answer feedback',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const BakenyeApp());
+
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lukenye foundations'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Welcome to Bakenye'));
+    await tester.pumpAndSettle();
+
+    final correctOption = find.text('Knowledgeable speakers supply and review it');
+    await tester.scrollUntilVisible(
+      correctOption,
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(correctOption);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check answer'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Correct.'), findsOneWidget);
+  });
+
+  testWidgets('profile explains guest access and account availability',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const BakenyeApp());
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your account'), findsOneWidget);
+    expect(find.textContaining('Account sign-in is disabled'), findsOneWidget);
+  });
+
+  test('learning repository models map the established database contract', () {
+    final progress = MobileLearningProgress.fromMap({
+      'lesson_id': 'lesson-1',
+      'best_score': 80,
+      'attempts_count': 2,
+      'xp_earned': 10,
+      'completed_at': '2026-12-19T09:00:00Z',
+    });
+    final result = MobileLearningAttemptResult.fromMap({
+      'score': 80,
+      'correct_count': 4,
+      'question_count': 5,
+      'passed': true,
+      'xp_awarded': 10,
+    });
+
+    expect(progress.lessonId, 'lesson-1');
+    expect(progress.bestScore, 80);
+    expect(progress.attemptsCount, 2);
+    expect(progress.xpEarned, 10);
+    expect(progress.completedAt, isNotNull);
+    expect(result.passed, isTrue);
+    expect(result.xpAwarded, 10);
+
+    final exercise = MobileLearningExercise.fromMap({
+      'id': 'exercise-1',
+      'lesson_id': 'lesson-1',
+      'exercise_order': 1,
+      'exercise_type': 'multiple_choice',
+      'prompt': 'Choose the verified answer',
+      'options': [
+        {'id': 'a', 'label': 'Option A'},
+        {'id': 'b', 'label': 'Option B'},
+      ],
+      'explanation': 'Reviewed explanation',
+      'points': 2,
+    });
+    expect(exercise.id, 'exercise-1');
+    expect(exercise.options.map((option) => option.id), ['a', 'b']);
+    expect(exercise.options.first.label, 'Option A');
+    expect(exercise.points, 2);
+  });
+}
